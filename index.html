@@ -1,206 +1,33 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EQ Monitor Pro</title>
-    <style>
-        :root { --bg: #f2f5f8; --card-bg: #ffffff; --text: #2c3e50; --sub-text: #7f8c8d; --border: #dcdde1; }
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; }
-        .wrapper { max-width: 650px; margin: 0 auto; position: relative; }
-        #status-bar { position: absolute; top: 5px; right: 10px; font-size: 0.7rem; color: var(--sub-text); display: flex; align-items: center; }
-        .dot { width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
-        .dot.active { background: #2ecc71; box-shadow: 0 0 5px #2ecc71; }
-        .dot.wait { background: #f1c40f; animation: pulse 1s infinite; }
-        .dot.err { background: #e74c3c; }
-        .header h1 { font-size: 1.3rem; margin: 0 0 15px 0; border-left: 5px solid #34495e; padding-left: 10px; }
-        .eq-card { background: var(--card-bg); border-radius: 12px; padding: 18px; margin-bottom: 12px; display: grid; grid-template-columns: 65px 1fr auto; align-items: center; border: 1px solid var(--border); box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
-        .intensity-badge { width: 55px; height: 55px; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #fff; font-weight: bold; }
-        .info-pane { padding: 0 15px; overflow: hidden; }
-        .subject-line { font-weight: bold; font-size: 1.0rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .time-label { font-size: 0.75rem; color: var(--sub-text); margin-bottom: 2px; display: block; }
-        .copy-btn { background: #f8f9fa; border: 1px solid #ddd; border-radius: 8px; padding: 8px; cursor: pointer; color: #7f8c8d; }
-        .lv1 { background: #54a0ff; } .lv2 { background: #2e86de; } .lv3 { background: #1dd1a1; }
-        .lv4 { background: #ff9f43; color: #fff; } .lv5 { background: #ee5253; }
-        .lv6 { background: #ff4757; } .lv7 { background: #574b90; } .lv- { background: #bdc3c7; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
-    </style>
-</head>
-<body>
-<div class="wrapper">
-    <div id="status-bar"><span id="dot" class="dot wait"></span><span id="st-txt">Connecting...</span></div>
-    <header class="header"><h1>地震情報監視</h1></header>
-    <div id="main-content"></div>
-</div>
-<script>
-let lastUpdateId = "";
-let isFetching = false;
-let globalData = [];
+<!DOCTYPE html><html lang="ja"><head>    <meta charset="UTF-8">    <meta name="viewport" content="width=device-width, initial-scale=1.0">    <title>EQ Monitor Pro</title>    <style>        :root { --bg: #f2f5f8; --card-bg: #ffffff; --text: #2c3e50; --sub-text: #7f8c8d; --border: #dcdde1; }        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; }        .wrapper { max-width: 650px; margin: 0 auto; position: relative; }        #status-bar { position: absolute; top: 5px; right: 10px; font-size: 0.7rem; color: var(--sub-text); display: flex; align-items: center; }        .dot { width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }        .dot.active { background: #2ecc71; box-shadow: 0 0 5px #2ecc71; }        .dot.wait { background: #f1c40f; animation: pulse 1s infinite; }        .dot.err { background: #e74c3c; }        .header h1 { font-size: 1.3rem; margin: 0 0 15px 0; border-left: 5px solid #34495e; padding-left: 10px; }        .eq-card { background: var(--card-bg); border-radius: 12px; padding: 18px; margin-bottom: 12px; display: grid; grid-template-columns: 65px 1fr auto; align-items: center; border: 1px solid var(--border); box-shadow: 0 2px 5px rgba(0,0,0,0.05); }        .intensity-badge { width: 55px; height: 55px; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #fff; font-weight: bold; }        .info-pane { padding: 0 15px; overflow: hidden; }        .subject-line { font-weight: bold; font-size: 1.0rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }        .time-label { font-size: 0.75rem; color: var(--sub-text); margin-bottom: 2px; display: block; }        .copy-btn { background: #f8f9fa; border: 1px solid #ddd; border-radius: 8px; padding: 8px; cursor: pointer; color: #7f8c8d; }        .lv1 { background: #54a0ff; } .lv2 { background: #2e86de; } .lv3 { background: #1dd1a1; }        .lv4 { background: #ff9f43; color: #fff; } .lv5 { background: #ee5253; }        .lv6 { background: #ff4757; } .lv7 { background: #574b90; } .lv- { background: #bdc3c7; }        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }    </style></head><body><div class="wrapper">    <div id="status-bar"><span id="dot" class="dot wait"></span><span id="st-txt">Connecting...</span></div>    <header class="header"><h1>地震情報監視</h1></header>    <div id="main-content"></div></div>
 
-window.addEventListener('load', () => {
-    const cache = localStorage.getItem('eq_v3_cache');
-    if (cache) {
-        try {
-            const data = JSON.parse(cache);
-            render(data);
-            if (data.length > 0) lastUpdateId = data[0].id;
-        } catch(e) { localStorage.removeItem('eq_v3_cache'); }
-    }
-    updateLoop();
-    setInterval(updateLoop, 3000);
-});
+<script>let lastUpdateId = "";
 
-async function fetchWithRetry(apiUrl) {
-    const proxies = [
-        url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}&_=${Date.now()}`,
-        url => `https://thingproxy.freeboard.io/fetch/${url}`,
-        url => `https://corsproxy.io/?${encodeURIComponent(url)}`
-    ];
-    for (const proxy of proxies) {
-        try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 5000);
-            const res = await fetch(proxy(apiUrl), { signal: controller.signal });
-            clearTimeout(timeoutId);
-            if (!res.ok) continue;
-            const json = await res.json();
-            return json.contents ? JSON.parse(json.contents) : json;
-        } catch (e) { continue; }
-    }
-    throw new Error("All proxies failed");
-}
+window.onload = () => {    const cache = localStorage.getItem('eq_v3_cache');    if (cache) {        try {            const data = JSON.parse(cache);            render(data);            document.getElementById('st-txt').innerText = "前回データ表示中...";        } catch(e) { localStorage.removeItem('eq_v3_cache'); }    }    updateLoop();    setInterval(updateLoop, 3000);};
 
-async function updateLoop() {
-    if (isFetching) return;
-    isFetching = true;
-    const dot = document.getElementById('dot');
-    const txt = document.getElementById('st-txt');
-    const apiUrl = "https://api.p2pquake.net/v2/history?codes=551&codes=552&codes=554&codes=555&codes=556&limit=7";
-    try {
-        const data = await fetchWithRetry(apiUrl);
-        if (data && data.length > 0) {
-            if (data[0].id !== lastUpdateId) {
-                render(data);
-                lastUpdateId = data[0].id;
-                localStorage.setItem('eq_v3_cache', JSON.stringify(data));
-            }
-            dot.className = "dot active";
-            txt.innerText = "LIVE: " + new Date().toLocaleTimeString();
-        }
-    } catch (e) {
-        dot.className = "dot err";
-        txt.innerText = "通信エラー(再試行中)";
-    } finally {
-        isFetching = false;
-    }
-}
+// 通信エラー対策：複数のプロキシを使い分けるasync function fetchWithRetry(apiUrl) {    const proxies = [        url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}&_=${Date.now()}`,        url => `https://thingproxy.freeboard.io/fetch/${url}`,        url => `https://corsproxy.io/?${encodeURIComponent(url)}`    ];    for (const proxy of proxies) {        try {            const res = await fetch(proxy(apiUrl), { signal: AbortSignal.timeout(5000) });            if (!res.ok) continue;            const json = await res.json();            return json.contents ? JSON.parse(json.contents) : json;        } catch (e) { continue; }    }    throw new Error("All proxies failed");}
 
-function render(items) {
-    globalData = items;
-    const container = document.getElementById('main-content');
-    const fragment = document.createDocumentFragment();
-    items.forEach((item, index) => {
-        const eq = item.earthquake || {};
-        const subject = buildSubject(item);
-        const scale = scaleToText(eq.maxScale);
-        const displayTime = eq.time ? new Date(eq.time).toLocaleString('ja-JP') : new Date(item.time).toLocaleString('ja-JP');
-        const card = document.createElement('div');
-        card.className = 'eq-card';
-        card.innerHTML = `
-            <div class="intensity-badge ${getLvClass(scale)}">
-                <span style="font-size:0.6rem">震度</span>
-                <span style="font-size:1.5rem">${scale}</span>
-            </div>
-            <div class="info-pane">
-                <span class="time-label">${displayTime}</span>
-                <span class="subject-line">${subject}</span>
-            </div>
-            <button class="copy-btn" onclick="doCopyByIndex(${index})">📋</button>
-        `;
-        fragment.appendChild(card);
-    });
-    container.innerHTML = "";
-    container.appendChild(fragment);
-}
+async function updateLoop() {    const dot = document.getElementById('dot');    const txt = document.getElementById('st-txt');    const apiUrl = "https://api.p2pquake.net/v2/history?codes=551&limit=7";    try {        const data = await fetchWithRetry(apiUrl);        if (data && data.length > 0) {            if (data[0].id !== lastUpdateId) {                render(data);                lastUpdateId = data[0].id;                localStorage.setItem('eq_v3_cache', JSON.stringify(data));            }            dot.className = "dot active";            txt.innerText = "LIVE: " + new Date().toLocaleTimeString();        }    } catch (e) {        dot.className = "dot err";        txt.innerText = "通信エラー(再試行中)";    }}
 
-function buildSubject(item) {
-    const eq = item.earthquake || {};
-    const issue = item.issue || {};
-    const d = eq.domesticTsunami;
-    const f = eq.foreignTsunami;
-    const tsunamiFlag = (() => {
-      switch (d) {
-        case "None": return (f === "Warning" || f ==="WarningNearby") ? "/FT" : "";
-        case "Watch": return "/DT";
-        case "Warning": return "/DT";
-        case "NonEffective": return "/DLT";
-        case "Checking": return "/CT";
-        case "Unknown": return "/UT";
-        default: return "";
-      }
-    })();
-    if (issue.type === "Foreign") {
-        const h = eq.hypocenter || {};
-        return `[遠地]${h.name || "不明"}/M${h.magnitude?.toFixed(1) || "不明"}${tsunamiFlag}`;
-    }
-    const maxScaleText = scaleToText(eq.maxScale);
-    const h = eq.hypocenter;
-    const mag = (h?.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";
-    const place = h?.name || (item.points?.[0]?.pref ? item.points[0].pref + "付近" : "情報調査中");
-    return `[EQ]${place}/${maxScaleText}/M${mag}${tsunamiFlag}`;
-}
+function render(items) {    const container = document.getElementById('main-content');    container.innerHTML = "";     items.forEach(item => {        const body = buildEarthquakeBody(item);        const subject = buildSubject(item);        const scale = scaleToText(item.earthquake.maxScale);        const card = document.createElement('div');        card.className = 'eq-card';        card.innerHTML = `            <div class="intensity-badge ${getLvClass(scale)}">                <span style="font-size:0.6rem">震度</span>                <span style="font-size:1.5rem">${scale}</span>            </div>            <div class="info-pane">                <span class="time-label">${new Date(item.earthquake.time).toLocaleString('ja-JP')}</span>                <span class="subject-line">${subject}</span>            </div>            <button class="copy-btn" onclick="doCopy(\`${body.replace(/`/g, "\\`").replace(/\$/g, "\\$")}\`)">📋</button>        `;        container.appendChild(card);    });}
 
-function buildEarthquakeBody(latest) {
-    const eq = latest.earthquake || {};
-    const h = eq.hypocenter || {};
-    const place = h.name || (latest.points?.[0]?.pref ? latest.points[0].pref + "付近" : "情報調査中");
-    const maxScale = scaleToText(eq.maxScale);
-    const magnitude = (h.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";
-    const depth = depthToText(h.depth);
-    const tsunamiText = buildTsunamiText(eq.domesticTsunami, eq.foreignTsunami);
-    const commentText = (latest.comments?.freeFormComment) ? `${latest.comments.freeFormComment.trim()}` : "";
-    const intensityInfo = (latest.points && latest.points.length > 0) ? buildAreaText(latest.points) : "◁震度情報不明▷";
-    const date = new Date(eq.time || latest.time);
-    const timeStr = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
-    switch(latest.issue?.type) {
-      case "ScalePrompt": return `《震度速報》\n${timeStr}\n${intensityDescription(maxScale)}。\n最大震度 ${maxScale}\n${tsunamiText}${commentText}\n\n◆各地の震度情報◆\n${intensityInfo}`;
-      case "Destination": return `《震源速報》\n${timeStr}\n震源地 ${place}\n震源の深さ ${depth}\n${tsunamiText}${commentText}`;
-      case "Foreign": return `《遠地地震情報》\n${timeStr}\n震源地 ${place}\nマグニチュード ${magnitude}\n震源の深さ ${depth}\n${tsunamiText}${commentText}\n\n◆各地の震度情報◆\n${intensityInfo}`;
-      default: return `《地震情報》\n${timeStr}\n震源地 ${place}\n最大震度 ${maxScale}\nマグニチュード ${magnitude}\n震源の深さ ${depth}\n${tsunamiText}${commentText}\n\n◆各地の震度情報◆\n${intensityInfo}`;
-    }
-}
+// --- 以下、提供されたGASロジックを完全移植 ---
 
-function intensityDescription(scale) { return {'3':'揺れを感じました','4':'やや強い揺れを感じました','5弱':'強い揺れを感じました','5強':'強い揺れを感じました','6弱':'激しい揺れを感じました','6強':'激しい揺れを感じました','7':'非常に激しい揺れを感じました'}[scale] || ''; }
-function depthToText(depth) { if (depth == null || depth < 0) return "不明"; if (depth === 0) return "ごく浅い"; return depth + "km"; }
-function scaleToText(scale) { if (scale == null || scale < 0) return "不明"; const map = {10:'1',20:'2',30:'3',40:'4',45:'5弱',50:'5強',55:'6弱',60:'6強',70:'7'}; return map[scale] || '不明'; }
-function getLvClass(s) { if (s.includes('5')) return 'lv5'; if (s.includes('6')) return 'lv6'; if (s === '7') return 'lv7'; return 'lv' + (s === '不明' ? '-' : s); }
-function buildTsunamiText(domestic, foreign) {
-    const d = domestic; const f = foreign;
-    if (d==="Warning" || d==="Watch") return "津波に関する情報を発表しています。";
-    if (d==="NonEffective") return "津波予報(若干の海面変動)を発表していますが、被害の心配はありません。";
-    if (d==="None") {
-        if (f==="Checking") return "この地震による国内での津波の心配はありません。海外での津波の有無は調査中です。";
-        if (f==="NonEffectiveNearby") return "この地震による国内での津波の心配はありませんが、震源の近傍で小さな津波の可能性があります。";
-        if (f==="WarningNearby") return "この地震による国内での津波の心配はありませんが、震源の近傍で津波の可能性があります。";
-        if (f==="WarningPacific") return "この地震による国内での津波の心配はありませんが、太平洋で津波の可能性があります。";
-        if (f==="WarningPacificWide") return "この地震による国内での津波の心配はありませんが、太平洋の広域で津波の可能性があります。";
-        if (f==="WarningIndian") return "この地震による国内での津波の心配はありませんが、インド洋で津波の可能性があります。";
-        if (f==="WarningIndianWide") return "この地震による国内での津波の心配はありませんが、インド洋の広域で津波の可能性があります。";
-        if (f==="Potential") return "この地震による国内での津波の心配はありません。海外では津波が発生する可能性がありますが、詳細は不明です。";
-        return "この地震による津波の心配はありません。";
-    }
-    return "この地震による津波の心配はありません。";
-}
-function buildAreaText(points) { const cityMaxScale = {}; points.forEach(p => { const scale = scaleToText(p.scale); const cityMatch = p.addr.match(/(.+?[市区町村])/); const city = cityMatch ? cityMatch[1] : p.addr; const key = `${p.pref}:${city}`; if (!cityMaxScale[key] || compareScale(scale, cityMaxScale[key]) > 0) cityMaxScale[key] = scale; }); const grouped = {}; Object.keys(cityMaxScale).forEach(k => { const [pref, city] = k.split(':'); const sc = cityMaxScale[k]; if (!grouped[sc]) grouped[sc] = {}; if (!grouped[sc][pref]) grouped[sc][pref] = []; grouped[sc][pref].push(city); }); const prefOrder = ["北海道","青森県","秋田県","岩手県","宮城県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","東京都","千葉県","神奈川県","山梨県","静岡県","愛知県","岐阜県","福井県","石川県","富山県","長野県","新潟県","滋賀県","京都府","奈良県","三重県","和歌山県","大阪府","兵庫県","鳥取県","岡山県","島根県","広島県","山口県","香川県","徳島県","高知県","愛媛県","福岡県","大分県","宮崎県","鹿児島県","熊本県","佐賀県","長崎県","沖縄県"]; let text = ""; Object.keys(grouped).sort((a,b)=>compareScale(b,a)).forEach(sc=>{ text += `\n◁震度${sc}▷\n`; prefOrder.forEach(pref=>{ if(grouped[sc][pref]){ text += `【${pref}】\n${grouped[sc][pref].sort().join("　")}\n`; } }); }); return text.trim(); }
-function compareScale(a,b){const order={'1':10,'2':20,'3':30,'4':40,'5弱':45,'5強':50,'6弱':55,'6強':60,'7':70};return(order[a]||0)-(order[b]||0);}
-function doCopyByIndex(index) {
-    const item = globalData[index];
-    if (item) {
-        const text = buildEarthquakeBody(item);
-        navigator.clipboard.writeText(text);
-        alert("詳細をコピーしました");
-    }
-}
-</script>
-</body>
-</html>
+function buildSubject(item) {    const d = item.earthquake.domesticTsunami;    const f = item.earthquake.foreignTsunami;    const tsunamiFlag = (() => {      switch (d) {        case "None": return (f === "Warning" || f ==="WarningNearby") ? "/FT" : "";        case "Watch": return "/DT";        case "Warning": return "/DT";        case "NonEffective": return "/DLT";        case "Checking": return "/CT";        case "Unknown": return "/UT";        case null:        case undefined:        case "": return "/E!T";        default: return "/E!T";      }    })();    const maxScaleText = scaleToText(item.earthquake.maxScale);    const h = item.earthquake.hypocenter;    const mag = (h?.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";    return `[EQ]${h?.name || "不明"}/${maxScaleText}/M${mag}${tsunamiFlag}`;}
+
+function buildEarthquakeBody(latest) {    const eq = latest.earthquake;    const h = eq.hypocenter;    const place = h.name || "(発生地点不明)";    const maxScale = scaleToText(eq.maxScale);    const magnitude = (h.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";    const depth = depthToText(h.depth);    const tsunamiText = buildTsunamiText(eq.domesticTsunami, eq.foreignTsunami);    const commentText = (latest.comments && latest.comments.freeFormComment) ? `${latest.comments.freeFormComment.trim()}` : "";    const intensityInfo = (latest.points && latest.points.length > 0) ? buildAreaText(latest.points) : "◁震度情報不明▷";        const date = new Date(eq.time);    const timeStr = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+
+    switch(latest.issue?.type) {      case "ScalePrompt":        return `《震度速報》\n${timeStr}\n${intensityDescription(maxScale)}。\n最大震度 ${maxScale}\n${tsunamiText}${commentText}\n\n◆各地の震度情報◆\n${intensityInfo}`;      case "Destination":        return `《震源速報》\n${timeStr}\n震源地 ${place}\n震源の深さ ${depth}\n${tsunamiText}${commentText}`;      case "DetailScale":        return `《地震情報》\n${timeStr}\n震源地 ${place}\n最大震度 ${maxScale}\nマグニチュード ${magnitude}\n震源の深さ ${depth}\n${tsunamiText}${commentText}\n\n◆各地の震度情報◆\n${intensityInfo}`;      case "Foreign":        return `《遠地地震情報》\n${timeStr}\n震源地 ${place}\n最大震度 ${maxScale}\nマグニチュード ${magnitude}\n震源の深さ ${depth}\n${tsunamiText}${commentText}\n\n◆各地の震度情報◆\n${intensityInfo}`;      default:        return `《地震情報》\n${timeStr}\n震源地 ${place}\nマグニチュード ${magnitude}\n震源の深さ ${depth}\n${tsunamiText}${commentText}\n\n◆各地の震度情報◆\n${intensityInfo}`;    }}
+
+function intensityDescription(scale) {    return {'3':'揺れを感じました','4':'やや強い揺れを感じました','5弱':'強い揺れを感じました','5強':'強い揺れを感じました','6弱':'激しい揺れを感じました','6強':'激しい揺れを感じました','7':'非常に激しい揺れを感じました'}[scale] || '';}
+
+function depthToText(depth) {    if (depth == null || depth < 0) return "不明";    if (depth === 0) return "ごく浅い";    return depth + "km";}
+
+function scaleToText(scale) {    if (scale == null || scale < 0) return "不明";    const map = {10:'1',20:'2',30:'3',40:'4',45:'5弱',50:'5強',55:'6弱',60:'6強',70:'7'};    return map[scale] || '不明';}
+
+function getLvClass(s) {    if (s.includes('5')) return 'lv5'; if (s.includes('6')) return 'lv6'; if (s === '7') return 'lv7';    return 'lv' + (s === '不明' ? '-' : s);}
+
+function buildTsunamiText(domestic, foreign) {    const d = domestic; const f = foreign;    if (d==="Warning" || d==="Watch") return "津波に関する情報を発表しています。";    if (d==="NonEffective") return "津波予報(若干の海面変動)を発表していますが、被害の心配はありません。";    if (d==="None") {        if (f==="Checking") return "この地震による国内での津波の心配はありません。海外での津波の有無は調査中です。";        if (f==="NonEffectiveNearby") return "この地震による国内での津波の心配はありませんが、震源の近傍で小さな津波の可能性があります。";        if (f==="WarningNearby") return "この地震による国内での津波の心配はありませんが、震源の近傍で津波の可能性があります。";        if (f==="WarningPacific") return "この地震による国内での津波の心配はありませんが、太平洋で津波の可能性があります。";        if (f==="WarningPacificWide") return "この地震による国内での津波の心配はありませんが、太平洋の広域で津波の可能性があります。";        if (f==="WarningIndian") return "この地震による国内での津波の心配はありませんが、インド洋で津波の可能性があります。";        if (f==="WarningIndianWide") return "この地震による国内での津波の心配はありませんが、インド洋の広域で津波の可能性があります。";        if (f==="Potential") return "この地震による国内での津波の心配はありません。海外では津波が発生する可能性がありますが、詳細は不明です。";        return "この地震による津波の心配はありません。";    }    if (d==="Checking") return "この地震による津波の有無を現在調査中です。";    if (d==="Unknown") return "この地震による津波の有無は不明です。";    return "#Tsunami:Error!";}
+
+function buildAreaText(points) {    if (!points || points.length === 0) return "◁震度情報不明▷";    const cityMaxScale = {};    const specialCities = ["市川市","市原市","野々市市","四日市市","田村市","町田市","十日町市","大町市",                           "山村市","田村市","東村山市","武蔵村山市","羽村市","大村市","余市町","市貝町",                           "上市町","市川三郷町","市川町","下市町","大町町","村田町","玉村町","中村区"];    points.forEach(p => {        const scale = scaleToText(p.scale);        let city = null;        if (p.isArea) {            city = p.addr;        } else {            for (const s of specialCities) { if (p.addr.includes(s)) { city = s; break; } }            if (!city) { const cityMatch = p.addr.match(/(.+?[市区町村])/); city = cityMatch ? cityMatch[1] : p.addr; }        }        const key = `${p.pref}:${city}`;        if (!cityMaxScale[key] || compareScale(scale, cityMaxScale[key]) > 0) cityMaxScale[key] = scale;    });    const grouped = {};    Object.keys(cityMaxScale).forEach(k => {        const [pref, city] = k.split(':');        const sc = cityMaxScale[k];        if (!grouped[sc]) grouped[sc] = {};        if (!grouped[sc][pref]) grouped[sc][pref] = [];        grouped[sc][pref].push(city);    });    const prefOrder = ["北海道","青森県","秋田県","岩手県","宮城県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","東京都","千葉県","神奈川県","山梨県","静岡県","愛知県","岐阜県","福井県","石川県","富山県","長野県","新潟県","滋賀県","京都府","奈良県","三重県","和歌山県","大阪府","兵庫県","鳥取県","岡山県","島根県","広島県","山口県","香川県","徳島県","高知県","愛媛県","福岡県","大分県","宮崎県","鹿児島県","熊本県","佐賀県","長崎県","沖縄県"];    let text = "";    Object.keys(grouped).sort((a,b)=>compareScale(b,a)).forEach(sc=>{        text += `\n◁震度${sc}▷\n`;        prefOrder.forEach(pref=>{ if(grouped[sc][pref]){ text += `【${pref}】\n${grouped[sc][pref].sort().join("　")}\n`; } });    });    return text.trim();}
+
+function compareScale(a,b){const order={'1':10,'2':20,'3':30,'4':40,'5弱':45,'5強':50,'6弱':55,'6強':60,'7':70};return(order[a]||0)-(order[b]||0);}function doCopy(t) { navigator.clipboard.writeText(t); alert("詳細をコピーしました"); }</script></body></html>
