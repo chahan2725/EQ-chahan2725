@@ -45,9 +45,7 @@ window.addEventListener('load', () => {
             const data = JSON.parse(cache);
             render(data);
             if (data.length > 0) lastUpdateId = data[0].id;
-        } catch(e) { 
-            localStorage.removeItem('eq_v3_cache'); 
-        }
+        } catch(e) { localStorage.removeItem('eq_v3_cache'); }
     }
     updateLoop();
     setInterval(updateLoop, 3000);
@@ -93,9 +91,7 @@ async function updateLoop() {
     } catch (e) {
         dot.className = "dot err";
         txt.innerText = "通信エラー(再試行中)";
-    } finally {
-        isFetching = false;
-    }
+    } finally { isFetching = false; }
 }
 
 function render(items) {
@@ -130,24 +126,24 @@ function buildSubject(item) {
     const eq = item.earthquake || {};
     const h = eq.hypocenter || {};
     const issue = item.issue || {};
+    const d = eq.domesticTsunami;
+    const f = eq.foreignTsunami;
     
-    // 震源地名の取得（データが深い場所にある場合も考慮）
-    const place = h.name || (item.points && item.points.length > 0 ? item.points[0].pref + "付近" : "情報調査中");
-    const maxScaleText = scaleToText(eq.maxScale);
-    const mag = (h.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";
-
     const tsunamiFlag = (() => {
-        const d = eq.domesticTsunami;
-        const f = eq.foreignTsunami;
         switch (d) {
             case "None": return (f === "Warning" || f ==="WarningNearby") ? "/FT" : "";
-            case "Watch": case "Warning": return "/DT";
+            case "Watch": return "/DT";
+            case "Warning": return "/DT";
             case "NonEffective": return "/DLT";
             case "Checking": return "/CT";
             case "Unknown": return "/UT";
             default: return "";
         }
     })();
+
+    const place = h.name || (item.points && item.points.length > 0 ? item.points[0].pref + "付近" : "情報調査中");
+    const maxScaleText = scaleToText(eq.maxScale);
+    const mag = (h.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";
 
     if (issue.type === "Foreign") return `[遠地]${place}/M${mag}${tsunamiFlag}`;
     return `[EQ]${place}/${maxScaleText}/M${mag}${tsunamiFlag}`;
@@ -173,21 +169,29 @@ function buildEarthquakeBody(latest) {
     }
 }
 
+function buildTsunamiText(domestic, foreign) {
+    const d = domestic; const f = foreign;
+    if (d==="Warning" || d==="Watch") return "津波に関する情報を発表しています。";
+    if (d==="NonEffective") return "津波予報(若干の海面変動)を発表していますが、被害の心配はありません。";
+    if (d==="None") {
+        if (f==="Checking") return "この地震による国内での津波の心配はありません。海外での津波の有無は調査中です。";
+        if (f==="NonEffectiveNearby") return "この地震による国内での津波の心配はありませんが、震源の近傍で小さな津波の可能性があります。";
+        if (f==="WarningNearby") return "この地震による国内での津波の心配はありませんが、震源の近傍で津波の可能性があります。";
+        if (f==="WarningPacific") return "国内での津波の心配はありませんが、太平洋で津波の可能性があります。";
+        if (f==="WarningPacificWide") return "国内での津波の心配はありませんが、太平洋の広域で津波の可能性があります。";
+        if (f==="WarningIndian") return "国内での津波の心配はありませんが、インド洋で津波の可能性があります。";
+        if (f==="WarningIndianWide") return "国内での津波の心配はありませんが、インド洋の広域で津波の可能性があります。";
+        if (f==="Potential") return "国内での津波の心配はありません。海外では津波が発生する可能性があります。";
+        return "この地震による津波の心配はありません。";
+    }
+    if (d==="Checking") return "この地震による津波の有無を調査中です。";
+    return "この地震による津波の心配はありません。";
+}
+
 function intensityDescription(scale) { return {'3':'揺れを感じました','4':'やや強い揺れを感じました','5弱':'強い揺れを感じました','5強':'強い揺れを感じました','6弱':'激しい揺れを感じました','6強':'激しい揺れを感じました','7':'非常に激しい揺れを感じました'}[scale] || ''; }
 function depthToText(depth) { if (depth == null || depth < 0) return "不明"; if (depth === 0) return "ごく浅い"; return depth + "km"; }
 function scaleToText(scale) { if (scale == null || scale < 0) return "不明"; const map = {10:'1',20:'2',30:'3',40:'4',45:'5弱',50:'5強',55:'6弱',60:'6強',70:'7'}; return map[scale] || '不明'; }
 function getLvClass(s) { if (s.includes('5')) return 'lv5'; if (s.includes('6')) return 'lv6'; if (s === '7') return 'lv7'; return 'lv' + (s === '不明' ? '-' : s); }
-
-function buildTsunamiText(domestic, foreign) {
-    if (domestic==="Warning" || domestic==="Watch") return "津波に関する情報を発表しています。";
-    if (domestic==="NonEffective") return "津波予報(若干の海面変動)を発表していますが、被害の心配はありません。";
-    if (domestic==="None") {
-        if (foreign==="Checking") return "この地震による国内での津波の心配はありません。海外での津波の有無は調査中です。";
-        if (foreign==="WarningNearby" || foreign==="WarningPacific" || foreign==="WarningIndian") return "国内での津波の心配はありませんが、海外で津波の可能性があります。";
-        return "この地震による津波の心配はありません。";
-    }
-    return "この地震による津波の心配はありません。";
-}
 
 function buildAreaText(points) {
     const cityMaxScale = {};
