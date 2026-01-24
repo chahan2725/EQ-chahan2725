@@ -32,10 +32,8 @@
     <header class="header"><h1>地震情報監視</h1></header>
     <div id="main-content"></div>
 </div>
-
 <script>
 let lastUpdateId = "";
-
 window.onload = () => {
     const cache = localStorage.getItem('eq_v3_cache');
     if (cache) {
@@ -49,7 +47,6 @@ window.onload = () => {
     setInterval(updateLoop, 3000);
 };
 
-// 通信エラー対策：複数のプロキシを使い分ける
 async function fetchWithRetry(apiUrl) {
     const proxies = [
         url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}&_=${Date.now()}`,
@@ -92,9 +89,14 @@ function render(items) {
     const container = document.getElementById('main-content');
     container.innerHTML = ""; 
     items.forEach(item => {
+        // 修正箇所：データが不完全な場合でも処理を続行させるための安全な参照
+        const eq = item.earthquake || {};
         const body = buildEarthquakeBody(item);
         const subject = buildSubject(item);
-        const scale = scaleToText(item.earthquake.maxScale);
+        const scale = scaleToText(eq.maxScale);
+        // timeがない場合はitem自体のtime（受信時刻）をフォールバックとして使用
+        const displayTime = eq.time ? new Date(eq.time).toLocaleString('ja-JP') : new Date(item.time).toLocaleString('ja-JP');
+
         const card = document.createElement('div');
         card.className = 'eq-card';
         card.innerHTML = `
@@ -103,7 +105,7 @@ function render(items) {
                 <span style="font-size:1.5rem">${scale}</span>
             </div>
             <div class="info-pane">
-                <span class="time-label">${new Date(item.earthquake.time).toLocaleString('ja-JP')}</span>
+                <span class="time-label">${displayTime}</span>
                 <span class="subject-line">${subject}</span>
             </div>
             <button class="copy-btn" onclick="doCopy(\`${body.replace(/`/g, "\\`").replace(/\$/g, "\\$")}\`)">📋</button>
@@ -112,11 +114,10 @@ function render(items) {
     });
 }
 
-// --- 以下、提供されたGASロジックを完全移植 ---
-
 function buildSubject(item) {
-    const d = item.earthquake.domesticTsunami;
-    const f = item.earthquake.foreignTsunami;
+    const eq = item.earthquake || {};
+    const d = eq.domesticTsunami;
+    const f = eq.foreignTsunami;
     const tsunamiFlag = (() => {
       switch (d) {
         case "None": return (f === "Warning" || f ==="WarningNearby") ? "/FT" : "";
@@ -125,21 +126,18 @@ function buildSubject(item) {
         case "NonEffective": return "/DLT";
         case "Checking": return "/CT";
         case "Unknown": return "/UT";
-        case null:
-        case undefined:
-        case "": return "/E!T";
-        default: return "/E!T";
+        default: return "";
       }
     })();
-    const maxScaleText = scaleToText(item.earthquake.maxScale);
-    const h = item.earthquake.hypocenter;
+    const maxScaleText = scaleToText(eq.maxScale);
+    const h = eq.hypocenter;
     const mag = (h?.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";
     return `[EQ]${h?.name || "不明"}/${maxScaleText}/M${mag}${tsunamiFlag}`;
 }
 
 function buildEarthquakeBody(latest) {
-    const eq = latest.earthquake;
-    const h = eq.hypocenter;
+    const eq = latest.earthquake || {};
+    const h = eq.hypocenter || {};
     const place = h.name || "(発生地点不明)";
     const maxScale = scaleToText(eq.maxScale);
     const magnitude = (h.magnitude != null && h.magnitude >= 0) ? h.magnitude.toFixed(1) : "不明";
@@ -147,8 +145,7 @@ function buildEarthquakeBody(latest) {
     const tsunamiText = buildTsunamiText(eq.domesticTsunami, eq.foreignTsunami);
     const commentText = (latest.comments && latest.comments.freeFormComment) ? `${latest.comments.freeFormComment.trim()}` : "";
     const intensityInfo = (latest.points && latest.points.length > 0) ? buildAreaText(latest.points) : "◁震度情報不明▷";
-    
-    const date = new Date(eq.time);
+    const date = new Date(eq.time || latest.time);
     const timeStr = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
 
     switch(latest.issue?.type) {
@@ -168,24 +165,20 @@ function buildEarthquakeBody(latest) {
 function intensityDescription(scale) {
     return {'3':'揺れを感じました','4':'やや強い揺れを感じました','5弱':'強い揺れを感じました','5強':'強い揺れを感じました','6弱':'激しい揺れを感じました','6強':'激しい揺れを感じました','7':'非常に激しい揺れを感じました'}[scale] || '';
 }
-
 function depthToText(depth) {
     if (depth == null || depth < 0) return "不明";
     if (depth === 0) return "ごく浅い";
     return depth + "km";
 }
-
 function scaleToText(scale) {
     if (scale == null || scale < 0) return "不明";
     const map = {10:'1',20:'2',30:'3',40:'4',45:'5弱',50:'5強',55:'6弱',60:'6強',70:'7'};
     return map[scale] || '不明';
 }
-
 function getLvClass(s) {
     if (s.includes('5')) return 'lv5'; if (s.includes('6')) return 'lv6'; if (s === '7') return 'lv7';
     return 'lv' + (s === '不明' ? '-' : s);
 }
-
 function buildTsunamiText(domestic, foreign) {
     const d = domestic; const f = foreign;
     if (d==="Warning" || d==="Watch") return "津波に関する情報を発表しています。";
@@ -205,13 +198,10 @@ function buildTsunamiText(domestic, foreign) {
     if (d==="Unknown") return "この地震による津波の有無は不明です。";
     return "#Tsunami:Error!";
 }
-
 function buildAreaText(points) {
     if (!points || points.length === 0) return "◁震度情報不明▷";
     const cityMaxScale = {};
-    const specialCities = ["市川市","市原市","野々市市","四日市市","田村市","町田市","十日町市","大町市",
-                           "山村市","田村市","東村山市","武蔵村山市","羽村市","大村市","余市町","市貝町",
-                           "上市町","市川三郷町","市川町","下市町","大町町","村田町","玉村町","中村区"];
+    const specialCities = ["市川市","市原市","野々市市","四日市市","田村市","町田市","十日町市","大町市",                           "山村市","田村市","東村山市","武蔵村山市","羽村市","大村市","余市町","市貝町",                           "上市町","市川三郷町","市川町","下市町","大町町","村田町","玉村町","中村区"];
     points.forEach(p => {
         const scale = scaleToText(p.scale);
         let city = null;
@@ -240,7 +230,6 @@ function buildAreaText(points) {
     });
     return text.trim();
 }
-
 function compareScale(a,b){const order={'1':10,'2':20,'3':30,'4':40,'5弱':45,'5強':50,'6弱':55,'6強':60,'7':70};return(order[a]||0)-(order[b]||0);}
 function doCopy(t) { navigator.clipboard.writeText(t); alert("詳細をコピーしました"); }
 </script>
